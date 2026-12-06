@@ -1,0 +1,58 @@
+name: Import prepared navhooe source
+
+on:
+  push:
+    branches: [site-publication]
+    paths: [.github/workflows/import-site.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out publication branch
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Import reviewed source archive
+        run: |
+          python - <<'PYIMPORT'
+          from pathlib import Path, PurePosixPath
+          import hashlib, zipfile
+          archive = Path('navhooe-source.zip')
+          expected = 'eb94449c489320073c3bded3dc5a9fd71002607c168a604102929f9f79de961f'
+          if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+              raise SystemExit('Source archive checksum mismatch')
+          allowed = {'content', 'data', 'docs', 'media', 'scripts', 'static', 'templates'}
+          root = Path.cwd().resolve()
+          with zipfile.ZipFile(archive) as source:
+              files = source.infolist()
+              if len(files) != 31:
+                  raise SystemExit('Unexpected source file count')
+              for entry in files:
+                  path = PurePosixPath(entry.filename)
+                  if path.is_absolute() or '..' in path.parts or path.parts[0] not in allowed:
+                      raise SystemExit('Unexpected source path')
+                  target = root.joinpath(*path.parts)
+                  if not target.resolve().is_relative_to(root):
+                      raise SystemExit('Source path escapes repository')
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(source.read(entry))
+          print('Prepared source imported and checksum verified.')
+          PYIMPORT
+      - name: Verify website build
+        run: |
+          python -m pip install -r requirements.txt
+          python scripts/build.py
+      - name: Commit imported source
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add content data docs media scripts static templates
+          git rm --ignore-unmatch navhooe-source.zip index.html about.html post.html script.js style.css
+          git commit -m 'Install navhooe portfolio and blog source'
+          git push origin HEAD:site-publication
