@@ -1,0 +1,173 @@
+media:
+  - name: images
+    label: 이미지
+    input: media
+    output: /media
+    extensions: [jpg, jpeg, png, webp]
+    rename: safe
+
+content:
+  - name: drawings
+    label: 그림
+    type: collection
+    path: content/drawings
+    format: json
+    filename:
+      template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
+      field: create
+    view:
+      primary: title
+      fields: [title, date, category, draft]
+      sort: [date, title]
+      search: [title, tags]
+      default: {sort: date, order: desc}
+    fields:
+      - name: title
+        label: 작품 제목
+        type: string
+        required: true
+      - name: date
+        label: 날짜
+        type: date
+        options: {format: yyyy-MM-dd}
+      - name: category
+        label: 분류
+        type: select
+        default: works
+        options:
+          values:
+            - {value: works, label: works}
+            - {value: sketch, label: drawing}
+      - name: cover
+        label: 대표 이미지
+        type: image
+        required: true
+      - name: alt
+        label: 이미지 설명
+        description: 그림을 볼 수 없는 사람에게 전달할 짧은 설명입니다.
+        type: string
+      - name: gallery
+        label: 추가 이미지
+        type: image
+        options:
+          multiple: {max: 30}
+          unique: true
+      - name: tags
+        label: 태그
+        type: string
+        list: true
+      - name: order
+        label: 표시 순서
+        description: 작은 숫자가 먼저 나옵니다. 같은 숫자이면 날짜순으로 표시합니다.
+        type: number
+        default: 0
+      - name: draft
+        label: 사이트에 아직 공개하지 않기
+        description: 공개 저장소에는 파일이 남으므로 비밀글 보관 기능은 아닙니다.
+        type: boolean
+        default: true
+      - name: body
+        label: 작품 설명
+        type: rich-text
+        options: {format: html}
+
+  - name: journal
+    label: blog
+    type: collection
+    path: content/journal
+    format: json
+    filename:
+      template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
+      field: create
+    view:
+      primary: title
+      fields: [title, date, draft]
+      sort: [date, title]
+      search: [title, tags]
+      default: {sort: date, order: desc}
+    fields:
+      - name: title
+        label: 제목
+        type: string
+        required: true
+      - name: date
+        label: 작성일
+        type: date
+        options: {format: yyyy-MM-dd}
+      - name: summary
+        label: 짧은 소개
+        description: 비워 두면 본문 첫 부분이 목록에 표시됩니다.
+        type: text
+      - name: cover
+        label: 대표 이미지
+        type: image
+      - name: tags
+        label: 태그
+        type: string
+        list: true
+      - name: draft
+        label: 사이트에 아직 공개하지 않기
+        description: 공개 저장소에는 파일이 남으므로 비밀글 보관 기능은 아닙니다.
+        type: boolean
+        default: true
+      - name: demo
+        label: 사용 예시 표시
+        description: 예시 게시물을 실제 글로 바꾸었을 때 끄면 됩니다.
+        type: boolean
+        default: false
+      - name: body
+        label: 본문
+        type: rich-text
+        options: {format: html}
+
+  - name: about
+    label: 소개
+    type: file
+    path: content/about.json
+    fields:
+      - name: title
+        label: 제목
+        type: string
+      - name: name
+        label: 작가명
+        type: string
+      - name: role
+        label: 직업·소개
+        type: string
+      - name: portrait
+        label: 소개 이미지
+        type: image
+      - name: body
+        label: 소개 내용
+        type: rich-text
+        options: {format: html}
+
+  - name: site
+    label: 사이트 설정
+    type: file
+    path: data/site.json
+    fields:
+      - name: name
+        label: 사이트 이름
+        type: string
+        required: true
+      - name: role
+        label: 이름 아래의 짧은 소개
+        type: string
+      - name: description
+        label: 검색·공유용 설명
+        type: text
+      - name: email
+        label: 공개할 이메일
+        type: string
+      - name: instagram
+        label: 인스타그램 주소
+        type: string
+      - name: url
+        label: 사이트 주소
+        description: 실제 공개된 HTTPS 주소를 입력합니다. 도메인을 연결하기 전에는 비워 두어도 됩니다.
+        type: string
+
+settings:
+  content:
+    merge: true

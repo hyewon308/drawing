@@ -1,0 +1,16 @@
+{
+  "title": "선데이 마라톤",
+  "date": "",
+  "category": "works",
+  "cover": "/media/sunday-marathon-1.jpg",
+  "alt": "선데이 마라톤",
+  "gallery": [
+    "/media/sunday-marathon-2.jpg",
+    "/media/sunday-marathon-3.jpg"
+  ],
+  "tags": [],
+  "draft": false,
+  "body": "",
+  "source_url": "https://hyewon308.github.io/drawing/post.html?id=3",
+  "order": 40
+}

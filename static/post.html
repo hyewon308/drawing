@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#eae9e7">
+  <meta name="robots" content="noindex,follow">
+  <title>작품 페이지 안내 · navhooe</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <script>
+    (() => {
+      const destinations = new Map([
+        ['2', 'work/back-of-head/index.html'],
+        ['3', 'work/sunday-marathon/index.html'],
+        ['4', 'work/bossa-nova-trio/index.html'],
+        ['5', 'work/stretching-journey/index.html'],
+        ['6', 'work/grrrrr/index.html']
+      ]);
+      const destination = destinations.get(new URLSearchParams(location.search).get('id'));
+      if (destination) location.replace(destination);
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="navhooe 홈">
+      <span class="brand-name">navhooe<span class="brand-period">.</span></span>
+      <span class="brand-role">만화가</span>
+    </a>
+  </header>
+  <main id="main">
+    <section class="entry-layout">
+      <div class="entry-heading">
+        <h1>작품 페이지 주소가 바뀌었어요.</h1>
+      </div>
+      <div class="entry-body">
+        <p>원하는 작품으로 이동하지 않았다면 아래에서 선택해 주세요.</p>
+        <p><a href="index.html">그림 목록으로</a></p>
+        <nav aria-label="이전 주소의 작품 목록">
+          <ul>
+            <li><a href="work/grrrrr/index.html">Grrrrr</a></li>
+            <li><a href="work/stretching-journey/index.html">스트레칭저니 헌정 그림</a></li>
+            <li><a href="work/bossa-nova-trio/index.html">보사노바 3인방</a></li>
+            <li><a href="work/sunday-marathon/index.html">선데이 마라톤</a></li>
+            <li><a href="work/back-of-head/index.html">그림</a></li>
+          </ul>
+        </nav>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
