@@ -15,7 +15,7 @@ content:
     format: json
     filename:
       template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
-      field: create
+      field: false
     view:
       primary: title
       fields: [title, date, category, draft]
@@ -80,7 +80,7 @@ content:
     format: json
     filename:
       template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
-      field: create
+      field: false
     view:
       primary: title
       fields: [title, date, draft]
