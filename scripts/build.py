@@ -30,6 +30,13 @@ ALLOWED = {'p', 'br', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i',
 DROP = {'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template'}
 VOID = {'br', 'hr', 'img'}
 CATEGORIES = {'works': 'works', 'sketch': 'drawing'}
+LEGACY_WORK_IDS = {
+    '2': 'back-of-head',
+    '3': 'sunday-marathon',
+    '4': 'bossa-nova-trio',
+    '5': 'stretching-journey',
+    '6': 'grrrrr',
+}
 SRGB_PROFILE = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB'))
 
 
@@ -308,6 +315,21 @@ def gallery_page(drawings):
     return '<h1 class="visually-hidden">works and drawing</h1><div class="gallery-toolbar"><div class="filters" role="group" aria-label="그림 분류">' + controls + f'</div><p id="result-count" class="result-count">{len(drawings)}개의 그림</p></div><section id="gallery" class="gallery" aria-label="그림 목록">' + ''.join(cards) + '</section><p id="filter-empty" class="empty-state" hidden>아직 이 분류의 그림이 없습니다.</p>'
 
 
+def legacy_post_page(drawings):
+    # Only published records may appear in redirects or the no-JavaScript list.
+    published = {record['slug']: record for record in drawings}
+    destinations = [[legacy_id, published[slug]['path']]
+                    for legacy_id, slug in LEGACY_WORK_IDS.items() if slug in published]
+    links = '\n            '.join(
+        f'<li><a href="{esc(record["path"])}">{esc(record["title"])}</a></li>'
+        for record in drawings
+    ) or '<li>현재 공개된 작품이 없습니다.</li>'
+    values = {'LEGACY_DESTINATIONS': json.dumps(destinations), 'LEGACY_LINKS': links}
+    template = (BASE / 'static' / 'post.html').read_text(encoding='utf-8')
+    return re.sub(r'\{\{(LEGACY_DESTINATIONS|LEGACY_LINKS)\}\}',
+                  lambda match: values[match.group(1)], template)
+
+
 def journal_page(journals):
     cards = []
     for record in journals:
@@ -435,12 +457,13 @@ def build():
     legacy_images = BASE / 'oldpic'
     if legacy_images.is_dir():
         shutil.copytree(legacy_images, DIST / 'oldpic', dirs_exist_ok=True)
+    (DIST / 'post.html').write_text(legacy_post_page(drawings), encoding='utf-8')
     (DIST / '.nojekyll').write_text('', encoding='utf-8')
     url = str(os.environ.get('SITE_URL') or site.get('url') or '').strip().rstrip('/')
     if url and (urlsplit(url).scheme not in {'http', 'https'} or not urlsplit(url).netloc):
         raise ValueError('SITE_URL / site.url must be an absolute HTTP(S) URL')
     pages = [
-        ('index.html', 'Drawing', 'drawing-page', 'drawing', gallery_page(drawings), site['description']),
+        ('index.html', 'Drawing', 'drawing-page', 'drawing', gallery_page(drawings), site.get('description') or ''),
         ('journal/index.html', 'blog', 'journal-page', 'journal', journal_page(journals), '일기와 메모'),
         ('about/index.html', 'About', 'about-page', 'about', about_page(about, site), plain(about.get('body'))),
         ('admin/index.html', 'Write', 'admin-page', '', admin_page(), '그림과 기록을 관리합니다.'),

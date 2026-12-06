@@ -11,6 +11,7 @@ content:
     label: 그림
     type: collection
     path: content/drawings
+    subfolders: false
     format: json
     filename:
       template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
@@ -75,6 +76,7 @@ content:
     label: blog
     type: collection
     path: content/journal
+    subfolders: false
     format: json
     filename:
       template: "{year}{month}{day}-{hour}{minute}{second}-{primary}.json"
@@ -124,6 +126,7 @@ content:
     label: 소개
     type: file
     path: content/about.json
+    operations: {delete: false}
     fields:
       - name: title
         label: 제목
@@ -146,6 +149,7 @@ content:
     label: 사이트 설정
     type: file
     path: data/site.json
+    operations: {delete: false}
     fields:
       - name: name
         label: 사이트 이름
