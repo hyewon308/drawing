@@ -136,7 +136,7 @@ def image_info(value: str) -> dict:
     return result
 
 
-def image_tag(value: str, alt: str, root: str, *, card=False, eager=False, css='') -> str:
+def image_tag(value: str, alt: str, root: str, *, card=False, eager=False, css='', sizes=None) -> str:
     parsed = urlsplit(str(value or ''))
     if parsed.scheme:
         url = safe_url(value, root, True)
@@ -148,7 +148,7 @@ def image_tag(value: str, alt: str, root: str, *, card=False, eager=False, css='
         variants.setdefault(width, path)
     srcset = ', '.join(f'{root}{path} {width}w' for width, path in variants.items())
     src = root + info['small' if card else 'large']
-    sizes = '(max-width: 680px) 50vw, (max-width: 1100px) 33vw, 25vw' if card else '(max-width: 900px) 94vw, 1100px'
+    sizes = sizes or ('(max-width: 680px) 50vw, (max-width: 1100px) 33vw, 25vw' if card else '(max-width: 900px) 94vw, 1100px')
     loading = 'eager' if eager else 'lazy'
     return f'<img class="{esc(css)}" src="{esc(src)}" srcset="{esc(srcset)}" sizes="{esc(sizes)}" width="{info["width"]}" height="{info["height"]}" alt="{esc(alt)}" loading="{loading}" decoding="async">'
 
@@ -306,13 +306,12 @@ def data_attrs(record):
 
 
 def gallery_page(drawings):
-    counts = {category: sum(item.get('category', 'works') == category for item in drawings) for category in CATEGORIES}
-    filters = [('all', 'all', len(drawings)), ('works', 'works', counts['works']), ('sketch', 'drawing', counts['sketch'])]
-    controls = ''.join(f'<button class="filter-button{" active" if category == "all" else ""}" data-filter="{category}" aria-pressed="{"true" if category == "all" else "false"}">{label}<span class="filter-count count">{count:02d}</span></button>' for category, label, count in filters)
+    filters = [('all', 'all'), ('works', 'works'), ('sketch', 'drawing')]
+    controls = ''.join(f'<button type="button" class="filter-button{" active" if category == "all" else ""}" data-filter="{category}" aria-pressed="{"true" if category == "all" else "false"}">{label}</button>' for category, label in filters)
     cards = []
     for index, record in enumerate(drawings):
         cards.append(f'<article class="art-card" {data_attrs(record)}><a class="art-image-link" href="{esc(record["path"])}" aria-label="{esc(record["title"])} 작품 보기">{image_tag(record["cover"], record.get("alt") or record["title"], "", card=True, eager=index < 4, css="art-image")}</a><div class="art-caption"><h2><a href="{esc(record["path"])}">{esc(record["title"])}</a></h2><div class="art-meta"><span>{esc(CATEGORIES.get(record.get("category"), "works"))}</span>{date_markup(record["date"])}</div></div></article>')
-    return '<h1 class="visually-hidden">works and drawing</h1><div class="gallery-toolbar"><div class="filters" role="group" aria-label="그림 분류">' + controls + f'</div><p id="result-count" class="result-count">{len(drawings)}개의 그림</p></div><section id="gallery" class="gallery" aria-label="그림 목록">' + ''.join(cards) + '</section><p id="filter-empty" class="empty-state" hidden>아직 이 분류의 그림이 없습니다.</p>'
+    return '<h1 class="visually-hidden">works and drawing</h1><div class="gallery-toolbar list-toolbar"><div class="filters" role="group" aria-label="그림 분류">' + controls + f'</div><p id="result-count" class="visually-hidden" role="status">{len(drawings)}개의 그림</p></div><section id="gallery" class="gallery" aria-label="그림 목록">' + ''.join(cards) + '</section><p id="filter-empty" class="empty-state" hidden>아직 이 분류의 그림이 없습니다.</p>'
 
 
 def legacy_post_page(drawings):
@@ -334,9 +333,10 @@ def journal_page(journals):
     cards = []
     for record in journals:
         path = '../' + record['path']
-        cover = f'<a class="journal-thumbnail" href="{esc(path)}" aria-label="{esc(record["title"])}">{image_tag(record["cover"], record["title"], "../", card=True, css="journal-cover")}</a>' if record.get('cover') else ''
+        cover_sizes = '(max-width: 760px) 90px, 130px'
+        cover = f'<a class="journal-thumbnail" href="{esc(path)}" aria-label="{esc(record["title"])}">{image_tag(record["cover"], record["title"], "../", card=True, css="journal-cover", sizes=cover_sizes)}</a>' if record.get('cover') else ''
         cards.append(f'<article class="journal-card" {data_attrs(record)}><div class="journal-date">{date_markup(record["date"])}</div><div class="journal-content"><h2><a class="card-link" href="{esc(path)}">{esc(record["title"])}</a></h2><p class="journal-summary">{esc(summary(record))}</p>{tags_markup(record["tags"])}</div>{cover}</article>')
-    return '<header class="page-intro"><p class="eyebrow blog-label">blog</p><h1>일기와 메모</h1></header><div class="journal-toolbar"><label class="journal-search-label" for="journal-search">기록 찾기</label><input id="journal-search" type="search" placeholder="제목이나 태그로 찾기" autocomplete="off"><p id="result-count" class="result-count">' + str(len(journals)) + '개의 글</p></div><section class="journal-list" aria-label="blog 목록">' + ''.join(cards) + '</section><p id="filter-empty" class="empty-state" hidden>검색어와 일치하는 기록이 없습니다.</p>'
+    return '<header class="page-intro liquid-page-intro"><p class="eyebrow blog-label">blog</p></header><section class="journal-sheet" aria-labelledby="journal-title"><header class="page-intro journal-intro"><h1 id="journal-title">일기와 메모</h1></header><div class="journal-toolbar"><label class="journal-search-label" for="journal-search">기록 찾기</label><input id="journal-search" type="search" placeholder="제목이나 태그로 찾기" autocomplete="off"><p id="result-count" class="result-count" role="status">' + str(len(journals)) + '개의 글</p></div><section class="journal-list" aria-label="blog 목록">' + ''.join(cards) + '</section><p id="filter-empty" class="empty-state" hidden>검색어와 일치하는 기록이 없습니다.</p></section>'
 
 
 def picture_button(value, alt, caption, root, eager=False):
@@ -352,7 +352,7 @@ def detail_page(record, records, kind):
     root = root_for(record['path'])
     is_work = kind == 'work'
     heading = 'DRAWING' if is_work else 'blog'
-    back = root + ('index.html' if is_work else 'journal/index.html')
+    back = root + ('index.html#works' if is_work else 'journal/index.html')
     category = CATEGORIES.get(record.get('category'), '') if is_work else ''
     demo = '<p class="demo-note demo-notice">화면 구성을 보여 주는 예시 글입니다. 실제 일기가 아닙니다.</p>' if record.get('demo') else ''
     body = clean_html(record.get('body'), root)
@@ -375,7 +375,17 @@ def detail_page(record, records, kind):
     if index + 1 < len(records):
         item = records[index + 1]
         neighbors.append(f'<a class="entry-next" href="{esc(root + item["path"])}"><span>다음 {"작업" if is_work else "기록"}</span><strong>{esc(item["title"])}</strong></a>')
-    return f'<article class="entry-layout {"work-entry" if is_work else "journal-entry"}"><header class="entry-heading"><a class="breadcrumb" href="{esc(back)}">{heading} 목록</a><h1>{esc(record["title"])}</h1><div class="entry-meta">{date_markup(record["date"])}<span>{esc(category)}</span></div>{tags_markup(record["tags"])}</header>{main}<nav class="entry-navigation entry-nav" aria-label="다른 게시물">{"".join(neighbors)}</nav></article>'
+    metadata = (f'<span>{esc(category)}</span>' if category else '') + date_markup(record['date'])
+    if is_work:
+        category_links = []
+        for value, label in CATEGORIES.items():
+            active = record.get('category') == value
+            current = ' aria-current="true"' if active else ''
+            category_links.append(f'<a class="filter-button category-link{" active" if active else ""}" href="{esc(root + "index.html?category=" + value + "#works")}"{current}>{label}</a>')
+        trail = '<nav class="detail-categories filters" aria-label="그림 분류">' + ''.join(category_links) + '</nav>'
+    else:
+        trail = f'<a class="breadcrumb" href="{esc(back)}">{heading} 목록</a>'
+    return f'<div class="entry-layout {"work-entry" if is_work else "journal-entry"}"><div class="entry-trail"><div class="entry-trail-inner">{trail}</div></div><article class="reading-sheet"><header class="entry-heading"><h1>{esc(record["title"])}</h1><div class="entry-meta">{metadata}</div>{tags_markup(record["tags"])}</header>{main}</article><nav class="entry-navigation entry-nav" aria-label="다른 게시물"><a class="entry-back" href="{esc(back)}">목록으로</a>{"".join(neighbors)}</nav></div>'
 
 
 def about_page(about, site):
@@ -389,7 +399,15 @@ def about_page(about, site):
     if social.startswith('https://'):
         links.append(f'<a href="{esc(social)}" rel="noopener noreferrer">Instagram</a>')
     contact = '<div class="about-contact"><h2>Contact</h2>' + ''.join(links) + '</div>' if links else ''
-    return f'<header class="page-intro"><p class="eyebrow">ABOUT</p>{heading}</header><section class="about-layout"><div class="about-heading"><h2>{esc(about.get("name") or site["name"])}</h2><p>{esc(about.get("role") or site.get("role"))}</p>{image}</div><div class="about-copy"><div class="entry-body">{clean_html(about.get("body"), "../")}</div>{contact}</div></section>'
+    return f'<header class="page-intro liquid-page-intro"><p class="eyebrow">ABOUT</p>{heading}</header><section class="about-layout reading-sheet"><div class="about-heading"><h2>{esc(about.get("name") or site["name"])}</h2><p>{esc(about.get("role") or site.get("role"))}</p>{image}</div><div class="about-copy"><div class="entry-body">{clean_html(about.get("body"), "../")}</div>{contact}</div></section>'
+
+
+def hero_page():
+    return '''<section class="liquid-hero" aria-label="navhooe 첫 화면">
+  <div class="hero-wordmark">navhooe</div>
+  <button type="button" class="liquid-motion" data-liquid-toggle aria-pressed="false">일시정지</button>
+  <a class="hero-scroll" href="#works" aria-label="작품 목록으로 내려가기">scroll</a>
+</section>'''
 
 
 def admin_page():
@@ -466,8 +484,8 @@ def build():
         ('index.html', 'Drawing', 'drawing-page', 'drawing', gallery_page(drawings), site.get('description') or ''),
         ('journal/index.html', 'blog', 'journal-page', 'journal', journal_page(journals), '일기와 메모'),
         ('about/index.html', 'About', 'about-page', 'about', about_page(about, site), plain(about.get('body'))),
-        ('admin/index.html', 'Write', 'admin-page', '', admin_page(), '그림과 기록을 관리합니다.'),
-        ('404.html', '페이지를 찾을 수 없습니다', 'error-page', '', '<section class="page-intro empty-state"><p class="eyebrow">404</p><h1>페이지를 찾을 수 없습니다.</h1><p>주소를 확인하거나 그림 목록에서 다시 시작해 주세요.</p><a class="button" href="index.html">그림 목록으로</a></section>', '페이지를 찾을 수 없습니다.'),
+        ('admin/index.html', 'Write', 'admin-page', '', '<div class="utility-sheet reading-sheet">' + admin_page() + '</div>', '그림과 기록을 관리합니다.'),
+        ('404.html', '페이지를 찾을 수 없습니다', 'error-page', '', '<section class="page-intro empty-state utility-sheet reading-sheet"><p class="eyebrow">404</p><h1>페이지를 찾을 수 없습니다.</h1><p>주소를 확인하거나 그림 목록에서 다시 시작해 주세요.</p><a class="button" href="index.html">그림 목록으로</a></section>', '페이지를 찾을 수 없습니다.'),
     ]
     for kind, records in (('work', drawings), ('journal', journals)):
         for record in records:
@@ -489,6 +507,7 @@ def build():
                   'CONTENT': content, 'BODY_CLASS': body_class, 'NAV_DRAWING': 'active' if nav == 'drawing' else '',
                   'NAV_JOURNAL': 'active' if nav == 'journal' else '', 'NAV_ABOUT': 'active' if nav == 'about' else '',
                   'SEARCH_DATA': search_json, 'SITE_NAME': esc(site['name']), 'SITE_ROLE': esc(site.get('role')),
+                  'HERO': hero_page() if path == 'index.html' else '',
                   'YEAR': str(date.today().year), 'CANONICAL': f'<link rel="canonical" href="{esc(canonical)}">' if canonical else ''}
         unresolved = [key for key in re.findall(r'\{\{([A-Z_]+)\}\}', template) if key not in values]
         if unresolved:
