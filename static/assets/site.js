@@ -16,7 +16,13 @@
   const cards = $$('.art-card, .journal-card');
   const filterButtons = $$('[data-filter]');
   const inlineSearch = $('#journal-search');
-  let activeFilter = 'all';
+  const requestedFilter = new URLSearchParams(window.location.search).get('category');
+  let activeFilter = filterButtons.some(button => button.dataset.filter === requestedFilter) ? requestedFilter : 'all';
+  const updateFilterButtons = () => filterButtons.forEach(button => {
+    const active = button.dataset.filter === activeFilter;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   const applyFilters = () => {
     const query = (inlineSearch?.value || '').trim().toLocaleLowerCase();
     let visible = 0;
@@ -34,13 +40,15 @@
   };
   filterButtons.forEach(button => button.addEventListener('click', () => {
     activeFilter = button.dataset.filter;
-    filterButtons.forEach(item => {
-      item.classList.toggle('active', item === button);
-      item.setAttribute('aria-pressed', String(item === button));
-    });
+    updateFilterButtons();
+    const url = new URL(window.location.href);
+    if (activeFilter === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', activeFilter);
+    history.replaceState(null, '', url);
     applyFilters();
   }));
   inlineSearch?.addEventListener('input', applyFilters);
+  updateFilterButtons();
   if (cards.length) applyFilters();
 
   const searchDialog = $('#search-dialog');
