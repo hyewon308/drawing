@@ -4,16 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#eae9e7">
+  <meta name="theme-color" content="#17151c">
   <title>{{TITLE}}</title>
   <meta name="description" content="{{DESCRIPTION}}">
   {{CANONICAL}}
   <link rel="icon" href="{{ROOT}}assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{{ROOT}}assets/site.css">
+  <link rel="stylesheet" href="{{ROOT}}assets/liquid.css">
   <script src="{{ROOT}}assets/site.js" defer></script>
+  <script src="{{ROOT}}assets/liquid.js" defer></script>
 </head>
 <body class="{{BODY_CLASS}}">
+  <div id="liquid-background" aria-hidden="true">
+    <div class="liquid-fallback"></div>
+    <canvas id="liquid-canvas"></canvas>
+  </div>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  {{HERO}}
+  <div class="site-shell" id="works">
   <header class="site-header">
     <a class="brand" href="{{ROOT}}index.html" aria-label="{{SITE_NAME}} 홈">
       <span class="brand-name">{{SITE_NAME}}<span class="brand-period">.</span></span>
@@ -21,7 +29,7 @@
     </a>
     <div class="header-right">
       <nav class="site-nav" id="site-nav" aria-label="주 메뉴">
-        <a class="{{NAV_DRAWING}}" href="{{ROOT}}index.html">그림<span>Drawing</span></a>
+        <a class="{{NAV_DRAWING}}" href="{{ROOT}}index.html#works">그림<span>Drawing</span></a>
         <a class="{{NAV_JOURNAL}}" href="{{ROOT}}journal/index.html">blog</a>
         <a class="{{NAV_ABOUT}}" href="{{ROOT}}about/index.html">소개<span>About</span></a>
       </nav>
@@ -38,6 +46,7 @@
     <div><a class="footer-name" href="{{ROOT}}index.html">{{SITE_NAME}}.</a></div>
     <div class="footer-right"><span>© {{YEAR}} {{SITE_NAME}}</span><a href="{{ROOT}}admin/index.html">관리</a><button class="text-button" id="back-to-top" type="button">맨 위로</button></div>
   </footer>
+  </div>
   <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
     <div class="dialog-heading"><h2 id="search-title">그림과 글 찾기</h2><button class="icon-button" type="button" data-close-search aria-label="검색 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>
     <label class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 5 5"/></svg><input id="site-search" type="search" autocomplete="off" placeholder="제목, 내용, 태그로 검색" aria-label="검색어"></label>
@@ -51,5 +60,6 @@
     <div class="lightbox-bottom"><button type="button" id="lightbox-prev" aria-label="이전 그림">이전</button><p id="lightbox-caption"></p><button type="button" id="lightbox-next" aria-label="다음 그림">다음</button></div>
   </dialog>
   <script type="application/json" id="search-data">{{SEARCH_DATA}}</script>
+  <span id="liquid-status" class="visually-hidden" role="status" aria-live="polite"></span>
 </body>
 </html>
