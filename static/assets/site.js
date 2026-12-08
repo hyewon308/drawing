@@ -2,6 +2,16 @@
   'use strict';
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  // Limit the context menu on images, including thumbnails and enlarged artwork.
+  // This discourages casual saving; it does not make public images private.
+  document.addEventListener('contextmenu', event => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest('img, picture, .art-image-link, .journal-thumb, [data-lightbox]')) {
+      event.preventDefault();
+    }
+  });
+
+
   const nav = $('#site-nav');
   const menu = $('#menu-toggle');
   menu?.addEventListener('click', () => {
