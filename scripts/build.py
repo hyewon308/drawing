@@ -126,9 +126,12 @@ def image_info(value: str) -> dict:
         versions = []
         for target in (680, 1600, 2400):
             resized = image.copy()
-            resized.thumbnail((target, target), Image.Resampling.LANCZOS)
-            name = f'{digest}-{target}.webp'
-            resized.save(output_dir / name, 'WEBP', quality=88, method=6, icc_profile=SRGB_PROFILE.tobytes())
+            # Bound thumbnails on both axes. Long comics need their full width
+            # in detail views, up to the WebP dimension limit.
+            resized.thumbnail((target, 680 if target == 680 else 16383), Image.Resampling.LANCZOS)
+            name = f'{digest}-{resized.width}x{resized.height}.webp'
+            if not (output_dir / name).exists():
+                resized.save(output_dir / name, 'WEBP', quality=88, method=6, icc_profile=SRGB_PROFILE.tobytes())
             versions.append((f'assets/images/{name}', resized.width))
     result = {'small': versions[0][0], 'large': versions[1][0], 'full': versions[2][0],
               'width': width, 'height': height, 'versions': versions}
@@ -356,17 +359,25 @@ def detail_page(record, records, kind):
     category = CATEGORIES.get(record.get('category'), '') if is_work else ''
     demo = '<p class="demo-note demo-notice">화면 구성을 보여 주는 예시 글입니다. 실제 일기가 아닙니다.</p>' if record.get('demo') else ''
     body = clean_html(record.get('body'), root)
+    # The five imported works used their cover as an original artwork page.
+    legacy = is_work and record.get('slug') in LEGACY_WORK_IDS.values()
+    cover = record.get('cover') if record.get('showCoverInBody', legacy) is True else None
+    cover_src = safe_url(cover, root, True) if cover else ''
+    # Compare optimized image URLs, not arbitrary links or text in the editor.
+    add_cover = bool(cover_src) and f' src="{esc(cover_src)}"' not in body
     if is_work:
-        images = [record['cover']] + [value for value in (record.get('gallery') or []) if value and value != record['cover']]
-        gallery = '<div class="entry-gallery">' + ''.join('<figure class="work-figure">' + picture_button(value, record.get('alt') or record['title'], record['title'], root, eager=index == 0) + '</figure>' for index, value in enumerate(images)) + '</div>'
+        images = [value for value in (record.get('gallery') or []) if value]
+        if cover_src:
+            images = [value for value in images if safe_url(value, root, True) != cover_src]
+        if add_cover:
+            images.insert(0, cover)
+        gallery = ''
+        if images:
+            gallery = '<div class="entry-gallery">' + ''.join('<figure class="work-figure">' + picture_button(value, record.get('alt') or record['title'], record['title'], root, eager=index == 0) + '</figure>' for index, value in enumerate(images)) + '</div>'
         main = gallery + f'<div class="entry-body">{body}</div>'
     else:
-        cover = f'<figure class="journal-feature-image">{picture_button(record["cover"], record["title"], record["title"], root, eager=True)}</figure>' if record.get('cover') else ''
-        # An intentional inline image is retained, while a matching cover is not
-        # repeated above it unnecessarily.
-        if record.get('cover') and record['cover'] in str(record.get('body', '')):
-            cover = ''
-        main = f'<div class="entry-body">{demo}{cover}{body}</div>'
+        feature = f'<figure class="journal-feature-image">{picture_button(cover, record["title"], record["title"], root, eager=True)}</figure>' if add_cover else ''
+        main = f'<div class="entry-body">{demo}{feature}{body}</div>'
     index = records.index(record)
     neighbors = []
     if index > 0:
