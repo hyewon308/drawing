@@ -43,6 +43,11 @@ content:
         label: 대표 이미지
         type: image
         required: true
+      - name: showCoverInBody
+        label: 본문 시작 부분에 썸네일 표시
+        description: 기본은 목록에만 표시합니다. 추가 이미지와 작품 설명에 직접 넣은 그림은 그대로 보입니다.
+        type: boolean
+        default: false
       - name: alt
         label: 이미지 설명
         description: 그림을 볼 수 없는 사람에게 전달할 짧은 설명입니다.
@@ -103,6 +108,11 @@ content:
       - name: cover
         label: 대표 이미지
         type: image
+      - name: showCoverInBody
+        label: 본문 시작 부분에 썸네일 표시
+        description: 기본은 목록에만 표시합니다. 본문에 직접 넣은 이미지는 그대로 보입니다.
+        type: boolean
+        default: false
       - name: tags
         label: 태그
         type: string
