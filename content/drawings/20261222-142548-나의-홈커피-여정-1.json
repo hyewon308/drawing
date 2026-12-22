@@ -14,7 +14,8 @@
     "/media/1-008.jpg",
     "/media/1-009.jpg"
   ],
+  "tags": [],
   "order": 0,
-  "draft": true,
+  "draft": false,
   "body": "<p>... </p><p></p>"
 }
