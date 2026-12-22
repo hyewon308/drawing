@@ -1,0 +1,20 @@
+{
+  "title": "나의 홈커피 여정 _ 1",
+  "date": "2026-12-22",
+  "category": "works",
+  "cover": "/media/1-002.jpg",
+  "gallery": [
+    "/media/1-001.jpg",
+    "/media/1-002.jpg",
+    "/media/1-003.jpg",
+    "/media/1-004.jpg",
+    "/media/1-005.jpg",
+    "/media/1-006.jpg",
+    "/media/1-007.jpg",
+    "/media/1-008.jpg",
+    "/media/1-009.jpg"
+  ],
+  "order": 0,
+  "draft": true,
+  "body": "<p>... </p><p></p>"
+}
