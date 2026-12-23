@@ -6,6 +6,21 @@
   const canvas = document.getElementById('liquid-canvas');
   if (!scene || !canvas) return;
 
+  // Native 32px cursor from favicon.svg. The top-left black pixel is the pen tip.
+  const faceCursor = document.createElement('style');
+  faceCursor.textContent = `
+    @media (any-hover: hover) and (any-pointer: fine) {
+      :root {
+        --navhooe-face: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA0UlEQVRYw92XSw7DMAhES5ULmPufkSs4m1hqUfjKEbSzi4JR5tnBAHPOl0eI6Au8RETgiXtHkj6hw+uYiEKJb9bfEiknAPwMrC9fjhFRTeAls/JwEn0IcOeSAy+JD8cqiXICR3SBteeSc0nlBGCM4Tr1iTqg5lnv+xCwnHr31orjZPoQSFS0FCEeX05Auw2/niXH2fVLfQlYihKR1JdAtPJl15cTCPcDuyphm35A7Am5Nt6GvXrC9F9gVTpvnSgnANJsuGEy4kR+ZDJSHP3ndHwCdzuTIdfCR+QAAAAASUVORK5CYII=") 4 4;
+        cursor: var(--navhooe-face), auto;
+      }
+      a[href], button:enabled, [role="button"], .drop-zone {
+        cursor: var(--navhooe-face), pointer;
+      }
+      input:not([type]), input[type="text"], input[type="search"], textarea, [contenteditable="true"] { cursor: text; }
+    }`;
+  document.head.append(faceCursor);
+
   const buttons = Array.from(document.querySelectorAll('[data-liquid-toggle]'));
   const status = document.getElementById('liquid-status');
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -137,6 +152,8 @@
   paper.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
   scene.append(paper);
   const ink = paper.getContext('2d');
+  const inkHold = 3300, inkFade = 1700; // milliseconds per segment
+  const inkLifetime = inkHold + inkFade;
   let strokes = [], inkFrame = 0;
   const excluded = 'a,button,input,select,textarea,label,dialog,img,video,iframe,[contenteditable],.reading-sheet,.art-card,.journal-card,.journal-toolbar,.entry-body';
   function freeSpace(target) {
@@ -156,13 +173,13 @@
   }
   function paint(now) {
     inkFrame = 0;
-    strokes = strokes.filter(s => now-s.t < 2500);
+    strokes = strokes.filter(s => now-s.t < inkLifetime);
     ink.clearRect(0, 0, paper.width, paper.height);
     if (!strokes.length) { paper.style.display = 'none'; return; }
     ink.lineCap = 'round';
     ink.strokeStyle = '#fff';
     for (const s of strokes) {
-      const a = Math.min(1, (2500 - now + s.t)/850);
+      const a = Math.min(1, (inkLifetime - now + s.t) / inkFade);
       ink.globalAlpha = a;
       ink.lineWidth = 5*a;
       ink.beginPath();
@@ -478,6 +495,7 @@
     clearEffects();
     paper.remove();
     dust.remove();
+    faceCursor.remove();
     stopFrame();
     if (resizeObserver) resizeObserver.disconnect();
     if (visualViewport) visualViewport.removeEventListener('resize', resize);
