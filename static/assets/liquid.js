@@ -22,6 +22,199 @@
   let lastDraw = 0;
   let elapsed = 0;
 
+  // Locally sampled pixels break up in discrete beats on a separate transparent layer.
+  const pitch = 24, beat = 145;
+  const tiles = new Map();
+  let previous, pen, lastPoint, pulse = 0;
+  const dust = document.createElement('canvas');
+  dust.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+  scene.append(dust);
+  const dots = dust.getContext('2d');
+  // Capture a tiny copy immediately after drawing, before WebGL discards the frame.
+  const sampler = document.createElement('canvas');
+  const picker = sampler.getContext('2d',{willReadFrequently:true});
+  let palette, sampledAt = -Infinity, requested = false;
+  function captureColors() {
+    const w = sampler.width = Math.min(180, Math.ceil(scene.clientWidth/9));
+    const h = sampler.height = Math.min(120, Math.ceil(scene.clientHeight/9));
+    if (!w || !h) return;
+    if (ready) picker.drawImage(canvas,0,0,w,h);
+    else {
+      // Recreate the fallback CSS ellipse for browsers without WebGL.
+      picker.scale(.65*w*Math.SQRT2,.57*h*Math.SQRT2);
+      const x=Math.SQRT1_2, y=.43/(.57*Math.SQRT2);
+      const g=picker.createRadialGradient(x,y,0,x,y,1);
+      ['#aaa5e8','#a5e1ea','#4e83dc','#22a657','#7744b0','#18151e'].forEach((c,i)=>g.addColorStop([0,.26,.39,.44,.49,.61][i],c));
+      picker.fillStyle=g;
+      picker.fillRect(0,0,2,2);
+    }
+    palette=picker.getImageData(0,0,w,h).data;
+    sampledAt=performance.now();
+    requested=false;
+  }
+  function pickNearby(x,y,tx,ty) {
+    const w=sampler.width, h=sampler.height;
+    const index=(u,v)=>4*(Math.max(0,Math.min(w-1,Math.floor(u*w/dust.width)))+
+      w*Math.max(0,Math.min(h-1,Math.floor(v*h/dust.height))));
+    const origin=index(tx,ty);
+    let best=-1, chosen=origin;
+    for (let n=0;n<5;n++) {
+      const a=Math.random()*2*Math.PI, r=32+Math.random()*105;
+      const i=index(x+r*Math.cos(a),y+r*Math.sin(a));
+      const diff=Math.abs(palette[i]-palette[origin])+Math.abs(palette[i+1]-palette[origin+1])+Math.abs(palette[i+2]-palette[origin+2]);
+      const score=Math.random()*(25+Math.min(200,diff));
+      if(score>best){best=score; chosen=i;}
+    }
+    return 'rgb('+palette[chosen]+','+palette[chosen+1]+','+palette[chosen+2]+')';
+  }
+  function stopDust() {
+    requested = false;
+    clearTimeout(pulse);
+    pulse = 0;
+    tiles.clear();
+    previous = null;
+    dust.style.display = 'none';
+  }
+  function scatter(x,y,now) {
+    const angle = Math.random()*Math.PI*2;
+    const radius = Math.random()*46;
+    const col = Math.floor((x+radius*Math.cos(angle))/pitch);
+    const row = Math.floor((y+radius*Math.sin(angle))/pitch);
+    const key = col+','+row;
+    const old = tiles.get(key);
+    if (old && now-old.time < beat) return;
+    tiles.set(key,{color:pickNearby(x,y,col*pitch+12,row*pitch+12),x:col*pitch,y:row*pitch,time:now,seed:Math.floor(Math.random()*16)});
+  }
+  function redraw() {
+    const now = performance.now();
+    let next = 32;
+    dots.clearRect(0,0,dust.width,dust.height);
+
+    for (const [key,p] of tiles) {
+      const age = now-p.time, stage = Math.floor(age/beat);
+      if (stage>=6) { tiles.delete(key); continue; }
+      next = Math.min(next,beat-age%beat);
+      dots.fillStyle = p.color;
+      dots.globalAlpha = Math.min(1,(6*beat-age)/(4.5*beat));
+      if (stage < 2) {
+        dots.fillRect(p.x+1,p.y+1,22,22);
+        continue;
+      }
+      // Four quarters snap outwards, then drop away in a seeded order.
+      const size = [0,0,10,8,6,4][stage];
+      for (let k=0;k<6-stage;k++) {
+        const quadrant = (k*3+p.seed)%4;
+        const dx = quadrant%2 ? 1 : -1, dy = quadrant<2 ? -1 : 1;
+        const jump = (stage-2)*(5+(p.seed+k)%4);
+        dots.fillRect(p.x+12+dx*(6+jump)-size/2,p.y+12+dy*(6+jump)-size/2,size,size);
+      }
+    }
+    if (!tiles.size) {stopDust();return;}
+    pulse = setTimeout(redraw,Math.max(16,Math.ceil(next)));
+  }
+  function leavePixels(x,y,now) {
+    if (!palette || now-sampledAt>90) {
+      if (!ready) captureColors();
+      else if (!palette || now-sampledAt>450) { requested=true; draw(); }
+      else requested=true;
+    }
+    if (!palette) return;
+    const a = previous || {x,y};
+    const length = Math.hypot(x-a.x,y-a.y);
+    if (previous && length<16) return;
+    const steps = Math.min(160,Math.max(1,Math.floor(length/16)));
+    for(let i=1;i<=steps;i++) scatter(a.x+(x-a.x)*i/steps,a.y+(y-a.y)*i/steps,now);
+    previous = {x,y};
+    if (dust.style.display === 'none') {
+      dust.width = scene.clientWidth;
+      dust.height = scene.clientHeight;
+      dust.style.display = 'block';
+    }
+    clearTimeout(pulse);
+    redraw();
+  }
+  const paper = document.createElement('canvas');
+  paper.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+  scene.append(paper);
+  const ink = paper.getContext('2d');
+  let strokes = [], inkFrame = 0;
+  const excluded = 'a,button,input,select,textarea,label,dialog,img,video,iframe,[contenteditable],.reading-sheet,.art-card,.journal-card,.journal-toolbar,.entry-body';
+  function freeSpace(target) {
+    return target instanceof Element && !target.closest(excluded) &&
+      !document.querySelector('dialog[open]') && !/^(H[1-6]|P|SPAN|TIME|STRONG|SMALL)$/.test(target.tagName);
+  }
+  function endPen() {
+    pen = lastPoint = previous = null;
+  }
+  function clearEffects() {
+    endPen();
+    stopDust();
+    strokes = [];
+    cancelAnimationFrame(inkFrame);
+    inkFrame = 0;
+    paper.style.display = 'none';
+  }
+  function paint(now) {
+    inkFrame = 0;
+    strokes = strokes.filter(s => now-s.t < 2500);
+    ink.clearRect(0, 0, paper.width, paper.height);
+    if (!strokes.length) { paper.style.display = 'none'; return; }
+    ink.lineCap = 'round';
+    ink.strokeStyle = '#fff';
+    for (const s of strokes) {
+      const a = Math.min(1, (2500 - now + s.t)/850);
+      ink.globalAlpha = a;
+      ink.lineWidth = 5*a;
+      ink.beginPath();
+      ink.moveTo(s.x, s.y);
+      ink.lineTo(s.u, s.v);
+      ink.stroke();
+    }
+    inkFrame = requestAnimationFrame(paint);
+  }
+  function startPen(e) {
+    if (!ink || e.pointerType === 'touch' || !e.isPrimary || e.button !== 0 ||
+        e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !freeSpace(e.target)) return;
+    if (e.target.closest('.site-header,.site-footer,.entry-trail,.entry-nav,.page-intro')) return;
+    e.preventDefault();
+    stopDust();
+    previous = null;
+    pen = e.pointerId;
+    lastPoint = {x:e.clientX, y:e.clientY};
+  }
+  function interact(e) {
+    if (e.pointerType === 'touch' || !e.isPrimary) return;
+    const x = e.clientX, y = e.clientY, now = performance.now();
+    if (pen === e.pointerId && !(e.buttons & 1)) endPen();
+    if (!freeSpace(e.target)) { lastPoint = previous = null; return; }
+    if (pen === e.pointerId) {
+      if (lastPoint) {
+        const scale = Math.min(devicePixelRatio || 1, 2);
+        if (paper.style.display === 'none') {
+          paper.width = Math.ceil(scene.clientWidth*scale);
+          paper.height = Math.ceil(scene.clientHeight*scale);
+          ink.setTransform(scale,0,0,scale,0,0);
+          paper.style.display = 'block';
+        }
+        strokes.push({...lastPoint, u:x, v:y, t:now});
+        if (!inkFrame) inkFrame = requestAnimationFrame(paint);
+      }
+      lastPoint = {x,y};
+      return;
+    }
+    if (e.buttons || !state.playing || suspended || (!ready && !unavailable)) { previous = null; return; }
+    if (dots && picker) leavePixels(x,y,now);
+  }
+  const effects = new AbortController();
+  const listen = (type,fn) => window.addEventListener(type,fn,{signal:effects.signal});
+  listen('pointerdown',startPen);
+  listen('pointermove',interact);
+  listen('pointerup',endPen);
+  listen('pointercancel',endPen);
+  listen('blur',endPen);
+  listen('scroll',clearEffects);
+  listen('resize',()=>{palette=null; clearEffects();});
+
   function announce(message) {
     if (status) status.textContent = message;
   }
@@ -43,6 +236,7 @@
   }
 
   function showFallback() {
+    palette=null;
     ready = false;
     unavailable = true;
     stopFrame();
@@ -129,6 +323,7 @@
     gl.uniform1f(uniforms.time, elapsed);
     gl.uniform1f(uniforms.distortion, state.distortion);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if(requested) captureColors();
   }
 
   function resize() {
@@ -163,6 +358,7 @@
   }
 
   function sync() {
+    if (!state.playing || document.hidden) clearEffects();
     updateButtons();
     stopFrame();
     if (ready && state.playing && !document.hidden && !suspended && !disposed) {
@@ -191,7 +387,7 @@
   }
 
   function leavePointer(event) {
-    if (!event.relatedTarget) resetPointer();
+    if (!event.relatedTarget) {resetPointer(); endPen();}
   }
 
   function preferenceChanged(event) {
@@ -201,6 +397,7 @@
 
   function pageHide() {
     // Preserve GL resources and animation phase when the page enters BFCache.
+    clearEffects();
     suspended = true;
     stopFrame();
   }
@@ -220,6 +417,7 @@
   function initialize() {
     if (disposed) return;
     stopFrame();
+    palette=null;
     ready = false;
     try {
       gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
@@ -276,6 +474,10 @@
   function cleanup() {
     if (disposed) return;
     disposed = true;
+    effects.abort();
+    clearEffects();
+    paper.remove();
+    dust.remove();
     stopFrame();
     if (resizeObserver) resizeObserver.disconnect();
     if (visualViewport) visualViewport.removeEventListener('resize', resize);
