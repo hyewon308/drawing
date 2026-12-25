@@ -5,6 +5,36 @@ body { position:relative; isolation:isolate; min-height:100vh; background:#17151
 #liquid-background { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:#17151c; }
 .liquid-fallback { position:absolute; inset:0; background:radial-gradient(ellipse at 65% 43%,#aaa5e8 0%,#a5e1ea 26%,#4e83dc 39%,#22a657 44%,#7744b0 49%,#18151e 61%); }
 #liquid-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; opacity:0; }
+/* A compositor animation keeps the gradient moving without WebGL. */
+#liquid-background.is-fallback .liquid-fallback {
+  inset:-14%;
+  animation:liquid-drift 26s ease-in-out infinite;
+}
+@keyframes liquid-drift {
+  0%,100% { transform:translate3d(-4%,2%,0) skewY(4deg) scale(1.05); }
+  35% { transform:translate3d(5%,-4%,0) skewX(-4deg) scale(1.16,1.03); }
+  70% { transform:translate3d(-2%,5%,0) skewY(-5deg) scale(1.01,1.14); }
+}
+@media(prefers-reduced-motion:reduce) {
+  #liquid-background.is-fallback .liquid-fallback { animation-duration:80s!important; }
+}
+
+/* The same face is a native mouse cursor and a non-interactive swipe marker. */
+:root { --face-image:url("../favicon-32.png?v=8342366"); }
+@media (any-hover:hover) and (any-pointer:fine) {
+  :root { cursor:var(--face-image) 4 4,auto; }
+  a[href],button:enabled,[role="button"],.drop-zone { cursor:var(--face-image) 4 4,pointer; }
+  input:not([type]),input[type="text"],input[type="search"],textarea,[contenteditable="true"] { cursor:text; }
+}
+.touch-effects { position:fixed; inset:0; z-index:25; pointer-events:none; overflow:hidden; }
+.touch-effects canvas { opacity:.82; }
+.touch-face {
+  position:absolute; top:0; left:0; width:32px; height:32px;
+  background:var(--face-image) center / contain no-repeat;
+  image-rendering:pixelated; pointer-events:none;
+  opacity:0; transition:opacity .18s ease-out;
+}
+.touch-face.is-swiping { opacity:1; transition:none; }
 .site-shell { position:relative; z-index:1; display:flex; flex-direction:column; min-height:100vh; min-height:100svh; }
 .site-shell main { flex:1; width:100%; min-height:0; }
 .site-header,.site-footer { width:100%; color:var(--chrome); }
@@ -16,8 +46,6 @@ body { position:relative; isolation:isolate; min-height:100vh; background:#17151
 .footer-name,.footer-right,.footer-right a,.footer-right button { color:var(--chrome); }
 .liquid-hero { position:relative; z-index:1; height:100vh; height:100svh; min-height:440px; overflow:hidden; color:#fff; }
 .hero-wordmark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 24px; color:#fff; font-family:Arial,Helvetica,sans-serif; font-size:clamp(64px,17vw,300px); font-weight:900; font-style:italic; line-height:1; letter-spacing:-.075em; transform:translate(-.015em,-.015em); pointer-events:none; user-select:none; }
-.liquid-motion { position:absolute; left:20px; bottom:18px; display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:9px 16px; border:1px solid #ebf3ee59; border-radius:999px; background:#161b1b; color:#f0f3ef; font-size:13px; font-weight:500; line-height:1.3; }
-.liquid-motion:hover { background:#29302f; }
 .hero-scroll { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); display:flex; align-items:center; justify-content:center; min-height:44px; padding:10px 14px; color:#fff; font-size:14px; line-height:1.3; letter-spacing:.04em; }
 #works { scroll-margin-top:0; }
 .drawing-page .gallery-toolbar.list-toolbar { display:flex; align-items:center; justify-content:flex-start; gap:22px; border-top:1px solid var(--chrome-line); margin:0 0 24px; padding:28px 0 0; }
@@ -76,10 +104,6 @@ body { position:relative; isolation:isolate; min-height:100vh; background:#17151
   .site-nav a span { color:var(--muted); }
   .filter-button,.art-caption h2 { font-size:14px; }
   .entry-trail { padding-top:20px; padding-bottom:20px; }
-}
-@media(max-width:420px) {
-  .liquid-motion { left:14px; bottom:14px; }
-  .hero-scroll { left:auto; right:12px; bottom:14px; transform:none; }
 }
 @media(max-width:380px) {
   .site-header { gap:12px; padding-left:16px; padding-right:16px; }

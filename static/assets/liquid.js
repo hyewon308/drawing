@@ -6,25 +6,14 @@
   const canvas = document.getElementById('liquid-canvas');
   if (!scene || !canvas) return;
 
-  // Native 32px cursor from favicon.svg. The top-left black pixel is the pen tip.
-  const faceCursor = document.createElement('style');
-  faceCursor.textContent = `
-    @media (any-hover: hover) and (any-pointer: fine) {
-      :root {
-        --navhooe-face: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA0UlEQVRYw92XSw7DMAhES5ULmPufkSs4m1hqUfjKEbSzi4JR5tnBAHPOl0eI6Au8RETgiXtHkj6hw+uYiEKJb9bfEiknAPwMrC9fjhFRTeAls/JwEn0IcOeSAy+JD8cqiXICR3SBteeSc0nlBGCM4Tr1iTqg5lnv+xCwnHr31orjZPoQSFS0FCEeX05Auw2/niXH2fVLfQlYihKR1JdAtPJl15cTCPcDuyphm35A7Am5Nt6GvXrC9F9gVTpvnSgnANJsuGEy4kR+ZDJSHP3ndHwCdzuTIdfCR+QAAAAASUVORK5CYII=") 4 4;
-        cursor: var(--navhooe-face), auto;
-      }
-      a[href], button:enabled, [role="button"], .drop-zone {
-        cursor: var(--navhooe-face), pointer;
-      }
-      input:not([type]), input[type="text"], input[type="search"], textarea, [contenteditable="true"] { cursor: text; }
-    }`;
-  document.head.append(faceCursor);
-
-  const buttons = Array.from(document.querySelectorAll('[data-liquid-toggle]'));
-  const status = document.getElementById('liquid-status');
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const state = { speed: 1, distortion: 0.78, playing: !motionPreference.matches };
+  // Start immediately, with gentler motion when requested by the device.
+  const state = { speed: 1, distortion: 0.78 };
+  function motionSettings() {
+    state.speed = motionPreference.matches ? 0.35 : 1;
+    state.distortion = motionPreference.matches ? 0.48 : 0.78;
+  }
+  motionSettings();
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   const loopDuration = 48;
   let gl, program, buffer, vertex, fragment, uniforms;
@@ -89,6 +78,7 @@
     tiles.clear();
     previous = null;
     dust.style.display = 'none';
+    if (!finger && dust.parentNode === touchLayer) scene.insertBefore(dust,paper);
   }
   function scatter(x,y,now) {
     const angle = Math.random()*Math.PI*2;
@@ -128,6 +118,10 @@
     pulse = setTimeout(redraw,Math.max(16,Math.ceil(next)));
   }
   function leavePixels(x,y,now) {
+    const w = scene.clientWidth, h = scene.clientHeight;
+    if (!w || !h) return;
+    if (dust.width !== w) dust.width = w;
+    if (dust.height !== h) dust.height = h;
     if (!palette || now-sampledAt>90) {
       if (!ready) captureColors();
       else if (!palette || now-sampledAt>450) { requested=true; draw(); }
@@ -140,11 +134,7 @@
     const steps = Math.min(160,Math.max(1,Math.floor(length/16)));
     for(let i=1;i<=steps;i++) scatter(a.x+(x-a.x)*i/steps,a.y+(y-a.y)*i/steps,now);
     previous = {x,y};
-    if (dust.style.display === 'none') {
-      dust.width = scene.clientWidth;
-      dust.height = scene.clientHeight;
-      dust.style.display = 'block';
-    }
+    dust.style.display = 'block';
     clearTimeout(pulse);
     redraw();
   }
@@ -164,6 +154,7 @@
     pen = lastPoint = previous = null;
   }
   function clearEffects() {
+    finishTouch(true);
     endPen();
     stopDust();
     strokes = [];
@@ -219,31 +210,106 @@
       lastPoint = {x,y};
       return;
     }
-    if (e.buttons || !state.playing || suspended || (!ready && !unavailable)) { previous = null; return; }
+    if (e.buttons || suspended || (!ready && !unavailable)) { previous = null; return; }
     if (dots && picker) leavePixels(x,y,now);
   }
+  // A native pan cancels pointer events. Passive touch events keep following the
+  // finger while the browser scrolls, without capturing taps, links or pinches.
+  const touchLayer = document.createElement('div');
+  touchLayer.className = 'touch-effects';
+  touchLayer.setAttribute('aria-hidden', 'true');
+  const face = document.createElement('span');
+  face.className = 'touch-face';
+  touchLayer.append(face);
+  document.body.append(touchLayer);
+  let finger = null, touchFrame = 0;
+
+  function finishTouch(cancel = false) {
+    cancelAnimationFrame(touchFrame);
+    touchFrame = 0;
+    if (finger && finger.active) {
+      face.classList.remove('is-swiping');
+      previous = null;
+      resetPointer();
+    }
+    finger = null;
+    if ((cancel || !tiles.size) && dust.parentNode === touchLayer) stopDust();
+  }
+
+  function startTouch(e) {
+    if (e.touches.length !== 1 || suspended || document.hidden ||
+        (window.visualViewport && window.visualViewport.scale > 1.01) ||
+        e.target.closest('input,textarea,select,button:not(.image-button),dialog,[contenteditable]') ||
+        document.querySelector('dialog[open]')) {
+      finishTouch(true);
+      return;
+    }
+    const t = e.touches[0];
+    finger = {id:t.identifier, x:t.clientX, y:t.clientY, active:false};
+  }
+
+  function paintTouch() {
+    touchFrame = 0;
+    if (!finger || !finger.active || suspended || document.hidden) return;
+    // Lift the face just above the fingertip, keeping it inside the viewport.
+    const x = Math.round(Math.max(16,Math.min(finger.x,scene.clientWidth-16)));
+    const y = Math.round(Math.max(16,Math.min(finger.y-50,scene.clientHeight-16)));
+    face.style.transform = 'translate3d('+(x-16)+'px,'+(y-16)+'px,0)';
+    face.classList.add('is-swiping');
+    if (dots && picker) leavePixels(x,y,performance.now());
+  }
+
+  function moveTouch(e) {
+    if (!finger) return;
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || t.identifier !== finger.id) {
+      finishTouch(true);
+      return;
+    }
+    if (!finger.active) {
+      if (Math.hypot(t.clientX-finger.x,t.clientY-finger.y) < 8) return;
+      finger.active = true;
+      previous = null;
+      // Keep the trail visible across the gallery and solid reading panels.
+      if (dust.parentNode !== touchLayer) {
+        stopDust();
+        touchLayer.insertBefore(dust,face);
+      }
+    }
+    finger.x = t.clientX;
+    finger.y = t.clientY;
+    if (!touchFrame) touchFrame = requestAnimationFrame(paintTouch);
+  }
+
+  function releaseTouch() {
+    // Even a very short flick can start and finish between two frames.
+    if (touchFrame) {
+      cancelAnimationFrame(touchFrame);
+      paintTouch();
+    }
+    finishTouch();
+  }
+
+  function viewportChanged() {
+    // Safari resizes the viewport as its toolbar retracts during a swipe.
+    if (!finger && dust.parentNode !== touchLayer) clearEffects();
+  }
+
   const effects = new AbortController();
   const listen = (type,fn) => window.addEventListener(type,fn,{signal:effects.signal});
   listen('pointerdown',startPen);
   listen('pointermove',interact);
-  listen('pointerup',endPen);
-  listen('pointercancel',endPen);
-  listen('blur',endPen);
-  listen('scroll',clearEffects);
-  listen('resize',()=>{palette=null; clearEffects();});
-
-  function announce(message) {
-    if (status) status.textContent = message;
-  }
-
-  function updateButtons() {
-    for (const button of buttons) {
-      button.disabled = unavailable;
-      button.textContent = unavailable ? '정적 배경' : state.playing ? '일시정지' : '재생';
-      button.setAttribute('aria-pressed', String(!state.playing));
-      button.setAttribute('aria-label', unavailable ? '정적 배경' : state.playing ? '배경 움직임 일시정지' : '배경 움직임 재생');
-    }
-  }
+  const endPointer = e => { if (e.pointerType !== 'touch') endPen(); };
+  listen('pointerup',endPointer);
+  listen('pointercancel',endPointer);
+  listen('blur',clearEffects);
+  listen('scroll',viewportChanged);
+  listen('resize',()=>{palette=null; viewportChanged();});
+  const passive = { passive:true, signal:effects.signal };
+  window.addEventListener('touchstart',startTouch,passive);
+  window.addEventListener('touchmove',moveTouch,passive);
+  window.addEventListener('touchend',releaseTouch,passive);
+  window.addEventListener('touchcancel',()=>finishTouch(true),passive);
 
   function stopFrame() {
     if (raf) window.cancelAnimationFrame(raf);
@@ -258,8 +324,7 @@
     unavailable = true;
     stopFrame();
     canvas.style.opacity = '0';
-    updateButtons();
-    announce('이 환경에서는 정적인 배경으로 표시합니다.');
+    scene.classList.add('is-fallback');
   }
 
   const vertexSource=`
@@ -358,7 +423,7 @@
 
   function tick(now) {
     raf = 0;
-    if (disposed || suspended || !ready || !state.playing || document.hidden) return;
+    if (disposed || suspended || !ready || document.hidden) return;
     if (!scene.isConnected || !canvas.isConnected) {
       cleanup();
       return;
@@ -375,19 +440,11 @@
   }
 
   function sync() {
-    if (!state.playing || document.hidden) clearEffects();
-    updateButtons();
+    if (document.hidden) clearEffects();
     stopFrame();
-    if (ready && state.playing && !document.hidden && !suspended && !disposed) {
+    if (ready && !document.hidden && !suspended && !disposed) {
       raf = window.requestAnimationFrame(tick);
     }
-  }
-
-  function toggleMotion() {
-    if (unavailable || disposed) return;
-    state.playing = !state.playing;
-    sync();
-    announce(state.playing ? '배경 움직임 재생' : '배경 움직임 일시정지');
   }
 
   function movePointer(event) {
@@ -404,12 +461,7 @@
   }
 
   function leavePointer(event) {
-    if (!event.relatedTarget) {resetPointer(); endPen();}
-  }
-
-  function preferenceChanged(event) {
-    state.playing = !event.matches;
-    sync();
+    if (event.pointerType !== 'touch' && !event.relatedTarget) {resetPointer(); endPen();}
   }
 
   function pageHide() {
@@ -464,6 +516,7 @@
       };
       ready = true;
       unavailable = false;
+      scene.classList.remove('is-fallback');
       canvas.style.opacity = '1';
       resize();
       sync();
@@ -483,10 +536,9 @@
   window.addEventListener('pagehide', pageHide);
   window.addEventListener('pageshow', pageShow);
   document.addEventListener('visibilitychange', sync);
-  motionPreference.addEventListener('change', preferenceChanged);
+  motionPreference.addEventListener('change', motionSettings);
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', initialize);
-  buttons.forEach(button => button.addEventListener('click', toggleMotion));
 
   function cleanup() {
     if (disposed) return;
@@ -495,7 +547,7 @@
     clearEffects();
     paper.remove();
     dust.remove();
-    faceCursor.remove();
+    touchLayer.remove();
     stopFrame();
     if (resizeObserver) resizeObserver.disconnect();
     if (visualViewport) visualViewport.removeEventListener('resize', resize);
@@ -506,10 +558,9 @@
     window.removeEventListener('pagehide', pageHide);
     window.removeEventListener('pageshow', pageShow);
     document.removeEventListener('visibilitychange', sync);
-    motionPreference.removeEventListener('change', preferenceChanged);
+    motionPreference.removeEventListener('change', motionSettings);
     canvas.removeEventListener('webglcontextlost', contextLost);
     canvas.removeEventListener('webglcontextrestored', initialize);
-    buttons.forEach(button => button.removeEventListener('click', toggleMotion));
     if (gl && !gl.isContextLost()) {
       if (buffer) gl.deleteBuffer(buffer);
       if (program) gl.deleteProgram(program);
