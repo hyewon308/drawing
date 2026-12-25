@@ -1,15 +1,16 @@
 {
+  "source_url": "https://hyewon308.github.io/drawing/post.html?id=6",
   "title": "Grrrrr",
   "date": "",
-  "category": "works",
+  "category": "sketch",
   "cover": "/media/grrrrr-1.jpg",
+  "showCoverInBody": false,
   "alt": "Grrrrr",
   "gallery": [
     "/media/grrrrr-2.jpg"
   ],
   "tags": [],
+  "order": 10,
   "draft": false,
-  "body": "",
-  "source_url": "https://hyewon308.github.io/drawing/post.html?id=6",
-  "order": 10
+  "body": ""
 }
