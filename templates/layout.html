@@ -12,9 +12,9 @@
   <link rel="icon" href="{{ROOT}}assets/favicon.svg?v=8342366" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="{{ROOT}}apple-touch-icon.png?v=8342366" sizes="180x180">
   <link rel="stylesheet" href="{{ROOT}}assets/site.css">
-  <link rel="stylesheet" href="{{ROOT}}assets/liquid.css">
+  <link rel="stylesheet" href="{{ROOT}}assets/liquid.css?v={{LIQUID_VERSION}}">
   <script src="{{ROOT}}assets/site.js" defer></script>
-  <script src="{{ROOT}}assets/liquid.js?v=8342366" defer></script>
+  <script src="{{ROOT}}assets/liquid.js?v={{LIQUID_VERSION}}" defer></script>
 </head>
 <body class="{{BODY_CLASS}}">
   <div id="liquid-background" aria-hidden="true">
@@ -62,7 +62,7 @@
     <div class="lightbox-bottom"><button type="button" id="lightbox-prev" aria-label="이전 그림">이전</button><p id="lightbox-caption"></p><button type="button" id="lightbox-next" aria-label="다음 그림">다음</button></div>
   </dialog>
   <script type="application/json" id="search-data">{{SEARCH_DATA}}</script>
-  <span id="liquid-status" class="visually-hidden" role="status" aria-live="polite"></span>  <!-- Cloudflare Web Analytics -->
+  <!-- Cloudflare Web Analytics -->
   <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"b79f5bc5508846f398d8b819cf212209"}'></script>
   <!-- End Cloudflare Web Analytics -->
 
