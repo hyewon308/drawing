@@ -416,7 +416,6 @@ def about_page(about, site):
 def hero_page():
     return '''<section class="liquid-hero" aria-label="navhooe 첫 화면">
   <div class="hero-wordmark">navhooe</div>
-  <button type="button" class="liquid-motion" data-liquid-toggle aria-pressed="false">일시정지</button>
   <a class="hero-scroll" href="#works" aria-label="작품 목록으로 내려가기">scroll</a>
 </section>'''
 
@@ -467,6 +466,10 @@ def build():
     if not template_file.exists():
         raise FileNotFoundError('templates/layout.html is required')
     template = template_file.read_text(encoding='utf-8')
+    # Keep the background script and its styles on the same revision.
+    assets = BASE / 'static' / 'assets'
+    liquid_version = hashlib.sha256((assets / 'liquid.js').read_bytes() +
+                                    (assets / 'liquid.css').read_bytes()).hexdigest()[:12]
     site = read_json(BASE / 'data' / 'site.json')
     about = read_json(BASE / 'content' / 'about.json')
     drawings = collection('drawings')
@@ -519,6 +522,7 @@ def build():
                   'NAV_JOURNAL': 'active' if nav == 'journal' else '', 'NAV_ABOUT': 'active' if nav == 'about' else '',
                   'SEARCH_DATA': search_json, 'SITE_NAME': esc(site['name']), 'SITE_ROLE': esc(site.get('role')),
                   'HERO': hero_page() if path == 'index.html' else '',
+                  'LIQUID_VERSION': liquid_version,
                   'YEAR': str(date.today().year), 'CANONICAL': f'<link rel="canonical" href="{esc(canonical)}">' if canonical else ''}
         unresolved = [key for key in re.findall(r'\{\{([A-Z_]+)\}\}', template) if key not in values]
         if unresolved:
