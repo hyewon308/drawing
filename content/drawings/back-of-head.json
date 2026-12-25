@@ -1,13 +1,14 @@
 {
+  "source_url": "https://hyewon308.github.io/drawing/post.html?id=2",
   "title": "그림",
   "date": "2026-03-06",
-  "category": "works",
+  "category": "sketch",
   "cover": "/media/back-of-head.jpg",
+  "showCoverInBody": false,
   "alt": "그림",
   "gallery": [],
   "tags": [],
+  "order": 50,
   "draft": false,
-  "body": "<p>뒤통수</p>",
-  "source_url": "https://hyewon308.github.io/drawing/post.html?id=2",
-  "order": 50
+  "body": "<p>뒤통수</p>"
 }
